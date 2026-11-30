@@ -358,15 +358,16 @@ export default async function Dashboard({
             <div className="table-scroll">
               <table>
                 <thead>
-                  <tr>
-                    <th>Entry time</th><th>Instrument</th><th>Side</th><th>Entry</th><th>Exit</th>
-                    <th>Notional</th><th>Fees</th><th>P/L $</th><th>P/L %</th><th>Exit reason</th>
+                    <tr>
+                      <th>Entry time</th><th>Exit time</th><th>Instrument</th><th>Side</th><th>Entry</th><th>Exit</th>
+                      <th>Notional</th><th>Fees</th><th>P/L $</th><th>P/L %</th><th>Exit reason</th>
                   </tr>
                 </thead>
                 <tbody>
                   {openPositions.map((p) => (
                     <tr key={`o${p.id}`}>
                       <td className="num">{fmtDateTime(p.entry_time)}</td>
+                      <td className="num muted">—</td>
                       <td>{p.instrument_id}</td>
                       <td><SideBadge side={p.side} /></td>
                       <td className="num">{px(p.entry_price, p.instrument_id)}</td>
@@ -382,6 +383,7 @@ export default async function Dashboard({
                   {trades.map((t) => (
                     <tr key={t.id}>
                       <td className="num">{fmtDateTime(t.entry_time)}</td>
+                      <td className="num">{t.exit_time ? fmtDateTime(t.exit_time) : "—"}</td>
                       <td>{t.instrument_id}</td>
                       <td><SideBadge side={t.side} /></td>
                       <td className="num">{px(t.entry_price, t.instrument_id)}</td>
@@ -545,6 +547,7 @@ async function load(selectedId: string) {
     entry_time: asDate(r.entry_time) as Date,
     entry_candle: Number(r.entry_candle),
     exit_candle: r.exit_candle === null || r.exit_candle === undefined ? null : Number(r.exit_candle),
+    exit_time: asDate(r.exit_time) as Date | null,
     entry_price: Number(r.entry_price),
     exit_price: Number(r.exit_price),
     qty: Number(r.qty),
