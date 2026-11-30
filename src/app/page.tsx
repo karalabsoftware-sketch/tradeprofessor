@@ -1,6 +1,6 @@
 import { CONFIG, STRATEGY_VERSION } from "@/config/strategy";
 import { db } from "@/lib/db";
-import { computeMetrics, nextExpectedRun } from "@/lib/metrics";
+import { computeMetrics } from "@/lib/metrics";
 import EquityChart from "@/components/EquityChart";
 
 export const dynamic = "force-dynamic";
@@ -37,7 +37,7 @@ export default async function Dashboard() {
   const metrics = computeMetrics(trades, equitySeries);
   const markEquity = snapshots.length > 0 ? snapshots[snapshots.length - 1].equity : state.equity;
   const totalReturn = ((markEquity - CONFIG.account.startingEquity) / CONFIG.account.startingEquity) * 100;
-  const nextRun = nextExpectedRun(Date.now(), CONFIG.intervalMs);
+  const nextRun = nextExpectedRunLocal(Date.now(), CONFIG.intervalMs);
 
   return (
     <main className="wrap">
@@ -131,9 +131,9 @@ export default async function Dashboard() {
             <div className="table-scroll">
               <table>
                 <thead>
-                  <tr>
-                    <th>Entry (UTC)</th><th>Side</th><th>Entry</th><th>Exit</th><th>Qty</th>
-                    <th>Fees</th><th>P/L $</th><th>P/L %</th><th>Exit reason</th><th>Version</th>
+                    <tr>
+                      <th>Entry (UTC)</th><th>Side</th><th>Entry</th><th>Exit time (UTC)</th><th>Exit</th><th>Qty</th>
+                      <th>Fees</th><th>P/L $</th><th>P/L %</th><th>Exit reason</th><th>Version</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -142,6 +142,7 @@ export default async function Dashboard() {
                       <td className="num">{utc(openTrade.entry_time)}</td>
                       <td><SideBadge side={openTrade.side} /></td>
                       <td className="num">{px(openTrade.entry_price)}</td>
+                      <td className="num muted">—</td>
                       <td className="num muted">open</td>
                       <td className="num">{openTrade.qty.toFixed(5)}</td>
                       <td className="num">{usd(openTrade.entry_fee)}</td>
@@ -155,6 +156,7 @@ export default async function Dashboard() {
                       <td className="num">{utc(t.entry_time)}</td>
                       <td><SideBadge side={t.side} /></td>
                       <td className="num">{px(t.entry_price)}</td>
+                      <td className="num">{t.exit_time ? utc(t.exit_time) : "—"}</td>
                       <td className="num">{px(t.exit_price)}</td>
                       <td className="num">{t.qty.toFixed(5)}</td>
                       <td className="num">{usd(t.entry_fee + t.exit_fee)}</td>
@@ -232,6 +234,7 @@ interface TradeRow {
   side: "long" | "short";
   entry_time: Date;
   entry_price: number;
+  exit_time: Date | null;
   exit_price: number;
   qty: number;
   entry_fee: number;
@@ -294,6 +297,7 @@ async function loadDashboard() {
     side: r.side,
     entry_time: r.entry_time,
     entry_price: Number(r.entry_price),
+    exit_time: r.exit_time,
     exit_price: Number(r.exit_price),
     qty: Number(r.qty),
     entry_fee: Number(r.entry_fee),
@@ -396,4 +400,10 @@ function streakLabel(streak: number): string {
 
 function utc(d: Date): string {
   return d.toISOString().slice(0, 16).replace("T", " ") + " UTC";
+}
+
+/** Next expected scheduler run: 5 minutes past the next 4h UTC boundary. */
+function nextExpectedRunLocal(nowMs: number, intervalMs: number): Date {
+  const boundary = Math.floor(nowMs / intervalMs) * intervalMs + intervalMs;
+  return new Date(boundary + 5 * 60 * 1000);
 }
